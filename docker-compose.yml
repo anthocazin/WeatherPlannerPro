@@ -1,0 +1,15 @@
+# Weather Assessment – docker compose up -d   →   http://localhost:8080
+services:
+  weather-assessment:
+    image: ghcr.io/anthocazin/weatherplannerpro:latest
+    # To build locally from this repository instead of pulling the published image:
+    # build:
+    #   context: .
+    #   dockerfile: docker/Dockerfile
+    container_name: weather-assessment
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp

@@ -1,0 +1,56 @@
+name: Docker image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - WeatherAssessment.html
+      - docker/**
+      - manifest.json
+      - .github/workflows/docker.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read app version
+        id: v
+        run: |
+          v=$(grep -oP "const APP_VERSION = '\K[^']+" WeatherAssessment.html | head -1)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "App version: $v"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push (amd64 + arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: APP_VERSION=${{ steps.v.outputs.version }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/weatherplannerpro:latest
+            ghcr.io/${{ github.repository_owner }}/weatherplannerpro:${{ steps.v.outputs.version }}
+
+      - name: Smoke test
+        run: |
+          docker run -d --name wa -p 8080:8080 ghcr.io/${{ github.repository_owner }}/weatherplannerpro:${{ steps.v.outputs.version }}
+          for i in $(seq 1 20); do curl -fs http://localhost:8080/healthz && break; sleep 1; done
+          curl -fs http://localhost:8080/ | grep -q "const APP_VERSION = '${{ steps.v.outputs.version }}'"
+          echo "OK – v${{ steps.v.outputs.version }} served at /"
