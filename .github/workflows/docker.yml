@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 jobs:
@@ -62,8 +62,12 @@ jobs:
           docker save weather-assessment:latest | gzip -9 > weather-assessment.tar.gz
           ls -lh weather-assessment.tar.gz
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: weather-assessment-image
-          path: weather-assessment.tar.gz
-          retention-days: 30
+      - name: Publish image file on branch docker-image
+        run: |
+          mkdir out && mv weather-assessment.tar.gz out/
+          cd out
+          printf 'Weather Assessment v%s – Docker image (linux/amd64)\n\ndocker load -i weather-assessment.tar.gz\ndocker run -d --name weather-assessment -p 8080:8080 --restart unless-stopped weather-assessment:latest\n\nOpen http://localhost:8080\n' "${{ steps.v.outputs.version }}" > README.txt
+          git init -q -b docker-image
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -q -m "Docker image v${{ steps.v.outputs.version }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" docker-image
