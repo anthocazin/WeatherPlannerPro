@@ -54,3 +54,16 @@ jobs:
           for i in $(seq 1 20); do curl -fs http://localhost:8080/healthz && break; sleep 1; done
           curl -fs http://localhost:8080/ | grep -q "const APP_VERSION = '${{ steps.v.outputs.version }}'"
           echo "OK – v${{ steps.v.outputs.version }} served at /"
+
+      - name: Export image file (docker load)
+        run: |
+          docker pull --platform linux/amd64 ghcr.io/${{ github.repository_owner }}/weatherplannerpro:${{ steps.v.outputs.version }}
+          docker tag ghcr.io/${{ github.repository_owner }}/weatherplannerpro:${{ steps.v.outputs.version }} weather-assessment:latest
+          docker save weather-assessment:latest | gzip -9 > weather-assessment.tar.gz
+          ls -lh weather-assessment.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weather-assessment-image
+          path: weather-assessment.tar.gz
+          retention-days: 30
